@@ -44,10 +44,10 @@ corrected = odkf.apply_correction(pred, result.correction, window)
 
 - `result.correction` uses only earlier reviews, so it can be applied during playback. `OnlineFilter` does the same one window at a time: `predict()` gives the next window's correction, and `update(o)` adds a review.
 - `odkf.smooth(result, params)` gives the offline correction, which also uses later reviews.
-- Reviewed windows keep the reviewers' ratings; the correction is for the others.
+- `apply_correction` adds the correction to every complete window. Replace the reviewed windows with the reviewers' ratings.
 - If reviewing stops partway through, mark the rest unreviewed. The correction keeps the offset estimate to the end of the part.
 
-**3. Pick windows to hand over.** If the predictions are left uncorrected, `result.expected_squared_error` scores how far each window is expected to be from the reference; if they are corrected, use `result.correction_variance`. Hand the highest-scoring windows to a person.
+**3. Pick windows to hand over.** If the predictions are left uncorrected, `result.expected_squared_error` scores how far each window is expected to be from the reference; if they are corrected, use `result.correction_variance`. Rank the windows after reviewing has stopped, pooled across parts, and hand the highest-scoring ones to a person. Before any review every window has the same score.
 
 ## Example and tests
 
