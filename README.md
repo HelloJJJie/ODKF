@@ -66,3 +66,7 @@ corrected = odkf.apply_correction(pred, result.correction, window)
 ## Credits
 
 The filter and smoother are the standard Kalman filter and Rauch–Tung–Striebel smoother. Fitting uses SciPy's L-BFGS-B.
+
+## License
+
+MIT. See `LICENSE`.
