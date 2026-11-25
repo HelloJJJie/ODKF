@@ -2,75 +2,56 @@
 
 Source code for the offset–drift Kalman filter (ODKF) of the paper "An Offset-Drift Kalman Filter for Continuous Emotion Recognition and Annotation from Sparse Human Reviews".
 
-ODKF corrects a continuous prediction (for example an arousal or valence trace) from a few human-reviewed windows. The error of the prediction in each window is modelled as a constant offset of the recording part plus a slowly decaying drift. A two-state Kalman filter estimates both from the reviewed windows, and its estimate is added to every unreviewed window. The predictor itself is not changed and can be any model.
+ODKF corrects a continuous prediction, such as an arousal or valence trace, from a few human-reviewed windows. It estimates the prediction's error in each recording part as a constant offset plus a slowly fading drift, and adds the estimate to the windows nobody reviewed. It works with any predictor and leaves it unchanged.
 
-## Get started
+## Install
 
 ```
-git clone <repository URL> ODKF
-cd ODKF
-python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
-python examples/synthetic.py
 ```
 
-`examples/synthetic.py` simulates parts, fits the parameters on one half, reviews every fifth window of the other half and prints the loss on the unreviewed frames without correction, with the online correction and with the smoothed one.
+## How to use
 
-Run the tests with `pytest`.
+Each part is a pair of 1-D frame sequences: the prediction `pred` and the reference ratings `ref`, for example the mean over raters. Parts are cut into windows of `window` frames.
 
-## Usage
+**1. Fit the parameters** on development parts with full labels:
 
 ```python
 import numpy as np
 import odkf
 
 window, usable = 40, 10
+errors = [odkf.window_errors(ref, pred, window) for pred, ref in dev_parts]
+obs = [odkf.observations(ref, pred, window, usable) for pred, ref in dev_parts]
+params = odkf.fit_odkf(errors).params(rho=odkf.observation_noise(obs, errors))
+```
 
-dev_errors = [odkf.window_errors(ref, pred, window) for pred, ref in dev_parts]
-dev_obs = [odkf.observations(ref, pred, window, usable) for pred, ref in dev_parts]
-params = odkf.fit_odkf(dev_errors).params(rho=odkf.observation_noise(dev_obs, dev_errors))
+`usable` is how many frames at the start of a reviewed window are available in time. Use `usable = window` if the whole window is.
 
+**2. Correct a new part** from its reviewed windows:
+
+```python
 obs = odkf.observations(ref, pred, window, usable)
 reviewed = np.arange(len(obs)) % 5 == 0
 result = odkf.run_filter(obs, reviewed, params)
 corrected = odkf.apply_correction(pred, result.correction, window)
 ```
 
-`OnlineFilter` gives the same filter one window at a time, for use during playback: `predict()` returns the correction of the next window, and `update(o)` takes a review.
+- `result.correction` uses only earlier reviews, so it can be applied during playback. `OnlineFilter` does the same one window at a time: `predict()` gives the next window's correction, and `update(o)` adds a review.
+- `odkf.smooth(result, params)` gives the offline correction, which also uses later reviews.
+- If reviewing stops partway through, mark the rest unreviewed. The correction keeps the offset estimate to the end of the part.
 
-### Inputs and outputs
+**3. Pick windows to hand over.** `result.expected_squared_error` scores how far each window's prediction is expected to be from the reference. Hand the highest-scoring windows to a person.
 
-- A part is one recording, rated as a whole. `pred` and `ref` are 1-D frame sequences of one part: the prediction and the reference ratings (for example the mean over raters).
-- Parts are split into non-overlapping windows of `window` frames from the start. A trailing partial window is dropped and left uncorrected.
-- `observations` takes the mean error over the first `usable` frames of each window. It is meant for reviews of which only the start is available before the next window must be predicted. Use `usable = window` when the whole window is available.
-- `run_filter(obs, reviewed, params)` reads `obs` only on reviewed windows and returns a `FilterResult`:
-  - `correction`: the per-window correction, computed from earlier reviews only;
-  - `correction_variance`: its variance;
-  - `expected_squared_error`: correction² + variance. Ranking windows by it picks those to hand over to a person when the predictions are left uncorrected.
-- `smooth(result, params)` returns the offline correction, which also uses later reviews.
-- When reviewing stops, keep calling the filter without updates: the drift estimate decays and the offset estimate is carried to the end of the part.
+## Example and tests
 
-### Parameters
-
-`Params(tau2, phi, q, rho)` holds:
-
-- `tau2`: variance of the part offset;
-- `phi`: per-window AR(1) coefficient of the drift;
-- `q`: stationary variance of the drift;
-- `rho`: observation noise.
-
-`fit_odkf` estimates `tau2`, `phi` and `q` by maximum likelihood on fully labelled development parts. The errors may have a free mean, which is estimated and then not used by the correction. `observation_noise` gives `rho` as the mean squared difference between observations and window errors. Every part starts from the prior, so parameters are shared but states are not.
+`python examples/synthetic.py` fits and corrects simulated parts and prints the loss with and without correction. `pytest` runs the tests.
 
 ## Limitations
 
-- The model is linear and Gaussian. Bounded rating scales are not enforced, and corrected values can leave the scale.
-- The parameters are fitted once and shared by all parts. A test set whose error structure differs from the development set will be corrected with mismatched parameters.
-- The window length, the usable frames per review and the frame rate are set by the caller; nothing here compensates for annotator reaction lag.
-
-## Requirements
-
-Python 3.10 or later, NumPy and SciPy. `requirements.txt` pins the versions the tests were run with (Python 3.12.5).
+- The model is linear and Gaussian, so corrected values can leave a bounded rating scale.
+- One set of parameters is shared by all parts. It assumes new data have the same error structure as the development data.
 
 ## Citation
 
@@ -84,4 +65,4 @@ Python 3.10 or later, NumPy and SciPy. `requirements.txt` pins the versions the 
 
 ## Credits
 
-The filter and smoother are the standard Kalman filter (Kalman, 1960) and Rauch–Tung–Striebel smoother (Rauch, Tung and Striebel, 1965); see Durbin and Koopman, *Time Series Analysis by State Space Methods*. Optimisation uses SciPy's L-BFGS-B.
+The filter and smoother are the standard Kalman filter and Rauch–Tung–Striebel smoother. Fitting uses SciPy's L-BFGS-B.
