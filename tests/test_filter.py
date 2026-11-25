@@ -7,7 +7,7 @@ import odkf
 def joint_conditional(obs, reviewed, p):
     """Mean and variance of each window's error given earlier reviews, from the joint Gaussian directly."""
     n = len(obs)
-    mean, var = np.zeros(n), np.zeros(n)
+    mean, var = np.full(n, p.bias), np.zeros(n)
     for k in range(n):
         j = np.flatnonzero(reviewed[:k])
         if len(j) == 0:
@@ -16,7 +16,7 @@ def joint_conditional(obs, reviewed, p):
         lag = np.abs(j[:, None] - j[None, :]).astype(float)
         s_jj = p.tau2 + p.q * p.phi ** lag + p.rho * np.eye(len(j))
         s_kj = p.tau2 + p.q * p.phi ** np.abs(k - j).astype(float)
-        mean[k] = s_kj @ np.linalg.solve(s_jj, obs[j])
+        mean[k] += s_kj @ np.linalg.solve(s_jj, obs[j] - p.bias)
         var[k] = p.tau2 + p.q - s_kj @ np.linalg.solve(s_jj, s_kj)
     return mean, var
 
@@ -27,7 +27,7 @@ def full_conditional(obs, reviewed, p):
     cov = p.tau2 + p.q * p.phi ** np.abs(idx[:, None] - idx[None, :]).astype(float)
     j = np.flatnonzero(reviewed)
     s_jj = cov[np.ix_(j, j)] + p.rho * np.eye(len(j))
-    return cov[:, j] @ np.linalg.solve(s_jj, obs[j])
+    return p.bias + cov[:, j] @ np.linalg.solve(s_jj, obs[j] - p.bias)
 
 
 @pytest.fixture
@@ -37,10 +37,10 @@ def part():
     return rng.normal(0, 0.1, n), rng.random(n) < 0.3
 
 
-@pytest.mark.parametrize("phi", [0.0, 0.5, 0.9])
-def test_filter_matches_joint_gaussian(part, phi):
+@pytest.mark.parametrize("phi,bias", [(0.0, 0.0), (0.5, 0.0), (0.9, 0.0), (0.5, 0.3)])
+def test_filter_matches_joint_gaussian(part, phi, bias):
     obs, rev = part
-    p = odkf.Params(tau2=0.01, phi=phi, q=0.02, rho=0.005)
+    p = odkf.Params(tau2=0.01, phi=phi, q=0.02, rho=0.005, bias=bias)
     res = odkf.run_filter(obs, rev, p)
     mean, var = joint_conditional(obs, rev, p)
     np.testing.assert_allclose(res.correction, mean, atol=1e-12)
@@ -48,13 +48,14 @@ def test_filter_matches_joint_gaussian(part, phi):
     np.testing.assert_allclose(res.expected_squared_error, mean ** 2 + var, atol=1e-12)
 
 
-def test_smoother_matches_full_conditional(part):
+@pytest.mark.parametrize("bias", [0.0, 0.3])
+def test_smoother_matches_full_conditional(part, bias):
     obs, rev = part
-    p = odkf.Params(tau2=0.01, phi=0.7, q=0.02, rho=0.005)
+    p = odkf.Params(tau2=0.01, phi=0.7, q=0.02, rho=0.005, bias=bias)
     res = odkf.run_filter(obs, rev, p)
     sm = odkf.smooth(res, p)
     np.testing.assert_allclose(sm, full_conditional(obs, rev, p), atol=1e-12)
-    assert sm[-1] == res.filt_mean[-1].sum()
+    assert sm[-1] == bias + res.filt_mean[-1].sum()
 
 
 def test_smoother_with_zero_offset_variance(part):
@@ -103,6 +104,18 @@ def test_drift_decays_after_reviews_stop():
     after = res.pred_mean[10:]
     assert np.all(after[:, 0] == after[0, 0])
     assert abs(after[-1, 1]) < 1e-6 * abs(after[0, 1]) + 1e-15
+
+
+def test_online_filter_matches_run_filter(part):
+    obs, rev = part
+    p = odkf.Params(tau2=0.01, phi=0.7, q=0.02, rho=0.005, bias=0.3)
+    kf = odkf.OnlineFilter(p)
+    out = []
+    for o, r in zip(obs, rev):
+        out.append(kf.predict())
+        if r:
+            kf.update(o)
+    np.testing.assert_allclose(out, odkf.run_filter(obs, rev, p).correction, atol=1e-15)
 
 
 def test_update_before_predict_raises():

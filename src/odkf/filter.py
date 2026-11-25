@@ -13,12 +13,14 @@ class Params:
     phi: AR(1) coefficient of the drift per window, in [0, 1).
     q: stationary variance of the drift.
     rho: variance of the observation noise of a review.
+    bias: constant mean of the error, shared by all parts (0 in the paper).
     """
 
     tau2: float
     phi: float
     q: float
     rho: float
+    bias: float = 0.0
 
     def __post_init__(self):
         if self.tau2 < 0 or self.q < 0 or self.rho < 0:
@@ -34,17 +36,19 @@ class FilterResult:
     pred_mean, filt_mean: (n, 2) state means (offset, drift) before and after the window's review.
     pred_cov, filt_cov: (n, 2, 2) the matching covariances. An unreviewed window's filtered values
     equal its predicted ones.
+    bias: Params.bias, added to every correction.
     """
 
     pred_mean: np.ndarray
     pred_cov: np.ndarray
     filt_mean: np.ndarray
     filt_cov: np.ndarray
+    bias: float = 0.0
 
     @property
     def correction(self) -> np.ndarray:
-        """(n,) online correction of each window: predicted offset + drift, from earlier reviews only."""
-        return self.pred_mean.sum(axis=1)
+        """(n,) online correction of each window: bias + predicted offset + drift, from earlier reviews only."""
+        return self.bias + self.pred_mean.sum(axis=1)
 
     @property
     def correction_variance(self) -> np.ndarray:
@@ -81,7 +85,7 @@ class OnlineFilter:
             self.pab = p.phi * self.pab
             self.pbb = p.phi * p.phi * self.pbb + (1.0 - p.phi * p.phi) * p.q
         self._started = True
-        return self.a + self.b
+        return p.bias + self.a + self.b
 
     def update(self, observation: float) -> None:
         if not self._started:
@@ -91,7 +95,7 @@ class OnlineFilter:
             raise ValueError("innovation variance is zero; set rho > 0 or a positive prior")
         ga = self.paa + self.pab
         gb = self.pab + self.pbb
-        innovation = observation - (self.a + self.b)
+        innovation = observation - self.params.bias - (self.a + self.b)
         self.a += ga / s * innovation
         self.b += gb / s * innovation
         self.paa -= ga * ga / s
@@ -127,11 +131,11 @@ def run_filter(observations: np.ndarray, reviewed: np.ndarray, params: Params) -
         if rev[k]:
             kf.update(float(obs[k]))
         fm[k], fc[k] = kf.mean, kf.cov
-    return FilterResult(pm, pc, fm, fc)
+    return FilterResult(pm, pc, fm, fc, params.bias)
 
 
 def smooth(result: FilterResult, params: Params) -> np.ndarray:
-    """(n,) offline correction: Rauch-Tung-Striebel smoothed offset + drift, using all reviews of the part."""
+    """(n,) offline correction: bias + Rauch-Tung-Striebel smoothed offset + drift, using all reviews of the part."""
     n = len(result.filt_mean)
     if n == 0:
         return np.zeros(0)
@@ -140,7 +144,7 @@ def smooth(result: FilterResult, params: Params) -> np.ndarray:
     for k in range(n - 2, -1, -1):
         gain = result.filt_cov[k] @ F.T @ _inverse_psd(result.pred_cov[k + 1])
         xs[k] = result.filt_mean[k] + gain @ (xs[k + 1] - result.pred_mean[k + 1])
-    return xs.sum(axis=1)
+    return params.bias + xs.sum(axis=1)
 
 
 def _inverse_psd(m: np.ndarray) -> np.ndarray:

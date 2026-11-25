@@ -18,7 +18,7 @@ _LOG_2PI = math.log(2.0 * math.pi)
 class Fit:
     """Maximum-likelihood fit of the error model.
 
-    mean: the fitted constant mean of the errors (estimated, not used by the correction).
+    mean: the fitted constant mean of the errors; params() passes it on as the bias only if asked.
     loglik: total log likelihood at the optimum; converged: whether L-BFGS-B reported success.
     """
 
@@ -29,8 +29,9 @@ class Fit:
     loglik: float
     converged: bool
 
-    def params(self, rho: float) -> Params:
-        return Params(tau2=self.tau2, phi=self.phi, q=self.q, rho=rho)
+    def params(self, rho: float, with_bias: bool = False) -> Params:
+        bias = self.mean if with_bias else 0.0
+        return Params(tau2=self.tau2, phi=self.phi, q=self.q, rho=rho, bias=bias)
 
 
 class _Stats:

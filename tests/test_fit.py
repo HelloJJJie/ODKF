@@ -10,13 +10,12 @@ from odkf.fit import log_likelihood
 def kalman_loglik(errors, mean, tau2, phi, q):
     total = 0.0
     for e in errors:
-        kf = odkf.OnlineFilter(odkf.Params(tau2=tau2, phi=phi, q=q, rho=0.0))
+        kf = odkf.OnlineFilter(odkf.Params(tau2=tau2, phi=phi, q=q, rho=0.0, bias=mean))
         for x in e:
-            kf.predict()
+            v = x - kf.predict()
             s = kf.paa + 2 * kf.pab + kf.pbb
-            v = x - mean - (kf.a + kf.b)
             total += -0.5 * (math.log(2 * math.pi * s) + v * v / s)
-            kf.update(x - mean)
+            kf.update(x)
     return total
 
 
@@ -47,6 +46,8 @@ def test_fit_recovers_parameters():
     assert fit.tau2 == pytest.approx(0.01, rel=0.15)
     assert fit.q == pytest.approx(0.02, rel=0.1)
     assert fit.mean == pytest.approx(0.05, abs=0.01)
+    assert fit.params(rho=0.001).bias == 0.0
+    assert fit.params(rho=0.001, with_bias=True).bias == fit.mean
 
 
 def test_observation_noise():

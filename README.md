@@ -33,6 +33,8 @@ params = odkf.fit_odkf(errors).params(rho=odkf.observation_noise(obs, errors))
 
 `usable` is how many frames at the start of a reviewed window are available in time. Use `usable = window` if the whole window is.
 
+The fit also estimates a constant mean of the errors, which the correction ignores by default, as in the paper. If the predictor is biased by the same amount in every part, use `params(rho=..., with_bias=True)` to add this mean to every correction.
+
 **2. Correct a new part** from its reviewed windows:
 
 ```python
