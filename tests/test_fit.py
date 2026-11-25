@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 import odkf
+from odkf.fit import log_likelihood
 
 
 def kalman_loglik(errors, mean, tau2, phi, q):
@@ -34,7 +35,7 @@ def simulate(n_parts, rng, tau2, phi, q):
 @pytest.mark.parametrize("phi", [0.0, 0.3, 0.9])
 def test_closed_form_matches_kalman_recursion(phi):
     errors = simulate(20, np.random.default_rng(2), 0.01, 0.6, 0.02)
-    closed = odkf.log_likelihood(errors, 0.03, 0.01, phi, 0.02)
+    closed = log_likelihood(errors, 0.03, 0.01, phi, 0.02)
     assert closed == pytest.approx(kalman_loglik(errors, 0.03, 0.01, phi, 0.02), rel=1e-10)
 
 
@@ -50,9 +51,3 @@ def test_fit_recovers_parameters():
 
 def test_observation_noise():
     assert odkf.observation_noise([np.array([1.0, 2.0]), np.array([0.0])], [np.array([0.0, 0.0]), np.array([2.0])]) == pytest.approx(3.0)
-
-
-def test_timescale_and_share():
-    fit = odkf.Fit(mean=0, tau2=1.0, phi=math.exp(-1), q=3.0, loglik=0, converged=True)
-    assert fit.timescale(4.0) == pytest.approx(4.0)
-    assert fit.offset_share == pytest.approx(0.25)

@@ -10,7 +10,6 @@ import odkf
 FRAME_RATE = 10
 WINDOW = 40
 USABLE = 10
-WINDOW_SECONDS = WINDOW / FRAME_RATE
 
 
 def simulate(n_parts, rng, tau2=0.004, phi=0.7, q=0.004, frame_sd=0.08, min_windows=40, max_windows=150):
@@ -47,7 +46,6 @@ def main(n_parts=200, step=5, seed=0):
     dev_obs = [odkf.observations(r, p, WINDOW, USABLE) for p, r in dev]
     fit = odkf.fit_odkf(dev_errors)
     params = fit.params(rho=odkf.observation_noise(dev_obs, dev_errors))
-    print(f"offset share {fit.offset_share:.2f}, drift time scale {fit.timescale(WINDOW_SECONDS):.1f} s, rho {params.rho:.2e}")
 
     obs = [odkf.observations(r, p, WINDOW, USABLE) for p, r in test]
     reviewed = [np.arange(len(o)) % step == 0 for o in obs]

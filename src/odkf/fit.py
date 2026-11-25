@@ -31,14 +31,6 @@ class Fit:
     def params(self, rho: float) -> Params:
         return Params(tau2=self.tau2, phi=self.phi, q=self.q, rho=rho)
 
-    @property
-    def offset_share(self) -> float:
-        return self.tau2 / (self.tau2 + self.q)
-
-    def timescale(self, window_seconds: float) -> float:
-        """Drift time scale -window_seconds / ln(phi); nan when phi is 0."""
-        return -window_seconds / math.log(self.phi) if 0.0 < self.phi < 1.0 else float("nan")
-
 
 class _Stats:
     def __init__(self, errors: Sequence[np.ndarray]):
