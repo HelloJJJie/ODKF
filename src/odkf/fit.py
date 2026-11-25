@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -107,6 +108,8 @@ def _best(unpack, starts, stats):
         fit = Fit(mean, tau2, phi, q, -res.fun * total, bool(res.success))
         if best is None or fit.loglik > best.loglik:
             best = fit
+    if not best.converged:
+        warnings.warn("L-BFGS-B did not converge; check the fitted parameters", RuntimeWarning)
     return best
 
 

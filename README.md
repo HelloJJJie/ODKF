@@ -6,7 +6,11 @@ ODKF corrects a continuous prediction, such as an arousal or valence trace, from
 
 ## Install
 
+Python 3.10 or later.
+
 ```
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
 ```
@@ -22,8 +26,8 @@ import numpy as np
 import odkf
 
 window, usable = 40, 10
-errors = [odkf.window_errors(ref, pred, window) for pred, ref in dev_parts]
-obs = [odkf.observations(ref, pred, window, usable) for pred, ref in dev_parts]
+errors = [odkf.window_errors(pred, ref, window) for pred, ref in dev_parts]
+obs = [odkf.observations(pred, ref, window, usable) for pred, ref in dev_parts]
 params = odkf.fit_odkf(errors).params(rho=odkf.observation_noise(obs, errors))
 ```
 
@@ -32,7 +36,7 @@ params = odkf.fit_odkf(errors).params(rho=odkf.observation_noise(obs, errors))
 **2. Correct a new part** from its reviewed windows:
 
 ```python
-obs = odkf.observations(ref, pred, window, usable)
+obs = odkf.observations(pred, ref, window, usable)
 reviewed = np.arange(len(obs)) % 5 == 0
 result = odkf.run_filter(obs, reviewed, params)
 corrected = odkf.apply_correction(pred, result.correction, window)
@@ -40,9 +44,10 @@ corrected = odkf.apply_correction(pred, result.correction, window)
 
 - `result.correction` uses only earlier reviews, so it can be applied during playback. `OnlineFilter` does the same one window at a time: `predict()` gives the next window's correction, and `update(o)` adds a review.
 - `odkf.smooth(result, params)` gives the offline correction, which also uses later reviews.
+- Reviewed windows keep the reviewers' ratings; the correction is for the others.
 - If reviewing stops partway through, mark the rest unreviewed. The correction keeps the offset estimate to the end of the part.
 
-**3. Pick windows to hand over.** `result.expected_squared_error` scores how far each window's prediction is expected to be from the reference. Hand the highest-scoring windows to a person.
+**3. Pick windows to hand over.** If the predictions are left uncorrected, `result.expected_squared_error` scores how far each window is expected to be from the reference; if they are corrected, use `result.correction_variance`. Hand the highest-scoring windows to a person.
 
 ## Example and tests
 

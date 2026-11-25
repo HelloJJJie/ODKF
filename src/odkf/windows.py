@@ -13,12 +13,12 @@ def _frames(x, window):
     return x[: n * window].reshape(n, window)
 
 
-def window_errors(reference, prediction, window: int) -> np.ndarray:
+def window_errors(prediction, reference, window: int) -> np.ndarray:
     """(n,) mean of reference - prediction over each complete window; a trailing partial window is dropped."""
     return _frames(np.asarray(reference, np.float64) - np.asarray(prediction, np.float64), window).mean(axis=1)
 
 
-def observations(reference, prediction, window: int, usable: int) -> np.ndarray:
+def observations(prediction, reference, window: int, usable: int) -> np.ndarray:
     """(n,) what a review of each window reveals in time: the mean error over its first `usable` frames."""
     if not 1 <= usable <= window:
         raise ValueError("usable must lie in [1, window]")

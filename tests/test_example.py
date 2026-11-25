@@ -7,6 +7,6 @@ def test_example_runs(capsys):
     spec = importlib.util.spec_from_file_location("synthetic", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    mod.main(n_parts=20)
-    out = capsys.readouterr().out
-    assert "online" in out and "smoothed" in out
+    losses = mod.main(n_parts=60)
+    assert losses["smoothed"] < losses["online"] < losses["uncorrected"]
+    assert "online" in capsys.readouterr().out

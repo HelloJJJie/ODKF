@@ -28,7 +28,7 @@ def simulate(n_parts, rng, tau2=0.004, phi=0.7, q=0.004, frame_sd=0.08, min_wind
     return parts
 
 
-def mse(parts, corrections, masks):
+def mean_squared_error(parts, corrections, masks):
     sq = []
     for (prediction, reference), corr, keep in zip(parts, corrections, masks):
         out = odkf.apply_correction(prediction, corr, WINDOW)
@@ -42,19 +42,24 @@ def main(n_parts=200, step=5, seed=0):
     parts = simulate(n_parts, rng)
     dev, test = parts[: n_parts // 2], parts[n_parts // 2:]
 
-    dev_errors = [odkf.window_errors(r, p, WINDOW) for p, r in dev]
-    dev_obs = [odkf.observations(r, p, WINDOW, USABLE) for p, r in dev]
+    dev_errors = [odkf.window_errors(p, r, WINDOW) for p, r in dev]
+    dev_obs = [odkf.observations(p, r, WINDOW, USABLE) for p, r in dev]
     fit = odkf.fit_odkf(dev_errors)
     params = fit.params(rho=odkf.observation_noise(dev_obs, dev_errors))
 
-    obs = [odkf.observations(r, p, WINDOW, USABLE) for p, r in test]
+    obs = [odkf.observations(p, r, WINDOW, USABLE) for p, r in test]
     reviewed = [np.arange(len(o)) % step == 0 for o in obs]
     results = [odkf.run_filter(o, m, params) for o, m in zip(obs, reviewed)]
     unreviewed = [~m for m in reviewed]
+    losses = {
+        "uncorrected": mean_squared_error(test, [np.zeros(len(o)) for o in obs], unreviewed),
+        "online": mean_squared_error(test, [r.correction for r in results], unreviewed),
+        "smoothed": mean_squared_error(test, [odkf.smooth(r, params) for r in results], unreviewed),
+    }
     print(f"review every {step}th window; MSE on unreviewed frames")
-    print(f"  uncorrected  {mse(test, [np.zeros(len(o)) for o in obs], unreviewed):.5f}")
-    print(f"  online       {mse(test, [r.correction for r in results], unreviewed):.5f}")
-    print(f"  smoothed     {mse(test, [odkf.smooth(r, params) for r in results], unreviewed):.5f}")
+    for name, value in losses.items():
+        print(f"  {name:<12} {value:.5f}")
+    return losses
 
 
 if __name__ == "__main__":

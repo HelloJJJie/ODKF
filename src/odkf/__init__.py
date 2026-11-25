@@ -7,5 +7,3 @@ __all__ = [
     "Fit", "fit_odkf", "observation_noise",
     "window_errors", "observations", "apply_correction",
 ]
-
-__version__ = "0.1.0"

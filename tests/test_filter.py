@@ -45,6 +45,7 @@ def test_filter_matches_joint_gaussian(part, phi):
     mean, var = joint_conditional(obs, rev, p)
     np.testing.assert_allclose(res.correction, mean, atol=1e-12)
     np.testing.assert_allclose(res.correction_variance, var, atol=1e-12)
+    np.testing.assert_allclose(res.expected_squared_error, mean ** 2 + var, atol=1e-12)
 
 
 def test_smoother_matches_full_conditional(part):
