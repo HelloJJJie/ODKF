@@ -9,4 +9,4 @@ def test_example_runs(capsys):
     spec.loader.exec_module(mod)
     mod.main(n_parts=20)
     out = capsys.readouterr().out
-    assert "ODKF" in out and "by ODKF score" in out
+    assert "online" in out and "smoothed" in out

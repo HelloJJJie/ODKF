@@ -16,23 +16,6 @@ def test_apply_correction_leaves_tail():
     np.testing.assert_array_equal(out, [1, 1, 1, 1, 2, 2, 2, 2, 0, 0])
 
 
-def test_equal_interval_and_stop():
-    np.testing.assert_array_equal(np.flatnonzero(odkf.equal_interval(12, 5)), [0, 5, 10])
-    np.testing.assert_array_equal(np.flatnonzero(odkf.equal_interval(12, 5, stop=0.5)), [0, 5])
-    np.testing.assert_array_equal(np.flatnonzero(odkf.equal_interval(11, 5, stop=0.5)), [0, 5])
-
-
-def test_random_review_rate():
-    m = odkf.random_review(100000, 0.2, np.random.default_rng(0))
-    assert m.mean() == pytest.approx(0.2, abs=0.01)
-
-
-def test_hand_over():
-    s = np.array([5.0, 1.0, 4.0, 3.0, 2.0, 9.0])
-    elig = np.array([True, True, True, True, True, False])
-    np.testing.assert_array_equal(np.flatnonzero(odkf.hand_over(s, 0.4, elig)), [0, 2])
-
-
 def test_usable_bounds():
     with pytest.raises(ValueError):
         odkf.observations(np.zeros(8), np.zeros(8), 4, 5)

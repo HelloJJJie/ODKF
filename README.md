@@ -15,13 +15,14 @@ pip install -e .
 python examples/synthetic.py
 ```
 
-`examples/synthetic.py` simulates parts, fits the parameters on one half, reviews every fifth window of the other half and prints the loss on the unreviewed frames for each method, then repeats with reviewing stopped halfway and with 20% of the remaining windows handed over.
+`examples/synthetic.py` simulates parts, fits the parameters on one half, reviews every fifth window of the other half and prints the loss on the unreviewed frames without correction, with the online correction and with the smoothed one.
 
 Run the tests with `pytest`.
 
 ## Usage
 
 ```python
+import numpy as np
 import odkf
 
 window, usable = 40, 10
@@ -31,7 +32,7 @@ dev_obs = [odkf.observations(ref, pred, window, usable) for pred, ref in dev_par
 params = odkf.fit_odkf(dev_errors).params(rho=odkf.observation_noise(dev_obs, dev_errors))
 
 obs = odkf.observations(ref, pred, window, usable)
-reviewed = odkf.equal_interval(len(obs), step=5)
+reviewed = np.arange(len(obs)) % 5 == 0
 result = odkf.run_filter(obs, reviewed, params)
 corrected = odkf.apply_correction(pred, result.correction, window)
 ```
@@ -46,8 +47,9 @@ corrected = odkf.apply_correction(pred, result.correction, window)
 - `run_filter(obs, reviewed, params)` reads `obs` only on reviewed windows and returns a `FilterResult`:
   - `correction`: the per-window correction, computed from earlier reviews only;
   - `correction_variance`: its variance;
-  - `expected_squared_error`: correction² + variance, for ranking windows to hand over.
+  - `expected_squared_error`: correction² + variance. Ranking windows by it picks those to hand over to a person when the predictions are left uncorrected.
 - `smooth(result, params)` returns the offline correction, which also uses later reviews.
+- When reviewing stops, keep calling the filter without updates: the drift estimate decays and the offset estimate is carried to the end of the part.
 
 ### Parameters
 
@@ -59,21 +61,6 @@ corrected = odkf.apply_correction(pred, result.correction, window)
 - `rho`: observation noise.
 
 `fit_odkf` estimates `tau2`, `phi` and `q` by maximum likelihood on fully labelled development parts. The errors may have a free mean, which is estimated and then not used by the correction. `observation_noise` gives `rho` as the mean squared difference between observations and window errors. Every part starts from the prior, so parameters are shared but states are not.
-
-### Baselines
-
-All baselines take the same observations and return per-window corrections from earlier reviews only:
-
-- `last_observation`;
-- `cumulative_mean`;
-- `ewma`, with a half-life in seconds;
-- `offset_only`, the filter with `phi = 0`, fitted by `fit_offset_only`.
-
-### Review schedules
-
-- `equal_interval(n, step, stop=None)`: reviews every `step`-th window from the first. With `stop`, reviewing ends after that fraction of the part.
-- `random_review(n, rate, rng)`: reviews each window independently with probability `rate`.
-- `hand_over(scores, fraction, eligible)`: marks the highest-scoring windows to pass to a person.
 
 ## Limitations
 

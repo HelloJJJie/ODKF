@@ -48,14 +48,6 @@ def test_fit_recovers_parameters():
     assert fit.mean == pytest.approx(0.05, abs=0.01)
 
 
-def test_offset_only_fit_has_zero_phi():
-    errors = simulate(300, np.random.default_rng(4), 0.01, 0.0, 0.02)
-    fit = odkf.fit_offset_only(errors)
-    assert fit.phi == 0.0
-    assert fit.tau2 == pytest.approx(0.01, rel=0.2)
-    assert fit.q == pytest.approx(0.02, rel=0.1)
-
-
 def test_observation_noise():
     assert odkf.observation_noise([np.array([1.0, 2.0]), np.array([0.0])], [np.array([0.0, 0.0]), np.array([2.0])]) == pytest.approx(3.0)
 

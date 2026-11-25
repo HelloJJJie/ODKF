@@ -10,7 +10,6 @@ from scipy.optimize import minimize
 from .filter import Params
 
 PHI_STARTS = (0.3, 0.6, 0.9)
-OFFSET_SHARE_STARTS = (0.25, 0.5, 0.75)
 _LOG_2PI = math.log(2.0 * math.pi)
 
 
@@ -132,18 +131,6 @@ def fit_odkf(errors: Sequence[np.ndarray], phi_starts=PHI_STARTS) -> Fit:
         return t[0], math.exp(t[1]), _sigmoid(t[2]), math.exp(t[3])
 
     starts = [[mean0, math.log(between0), _logit(p), math.log(within0)] for p in phi_starts]
-    return _best(unpack, starts, stats)
-
-
-def fit_offset_only(errors: Sequence[np.ndarray], share_starts=OFFSET_SHARE_STARTS) -> Fit:
-    """Fit the model with phi = 0: offset variance tau2 and window variance q (and a free mean)."""
-    stats = _Stats(errors)
-    mean0, _, _, overall = _moments(stats)
-
-    def unpack(t):
-        return t[0], math.exp(t[1]), 0.0, math.exp(t[2])
-
-    starts = [[mean0, math.log(f * overall), math.log((1 - f) * overall)] for f in share_starts]
     return _best(unpack, starts, stats)
 
 

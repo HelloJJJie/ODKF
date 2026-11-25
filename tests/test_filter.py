@@ -63,7 +63,7 @@ def test_smoother_with_zero_offset_variance(part):
     np.testing.assert_allclose(sm, full_conditional(obs, rev, p), atol=1e-12)
 
 
-def test_offset_only_is_scalar_shrinkage(part):
+def test_zero_phi_is_scalar_shrinkage_of_the_offset(part):
     obs, rev = part
     tau2, q, rho = 0.01, 0.02, 0.005
     a, pa, expected = 0.0, tau2, np.zeros(len(obs))
@@ -73,7 +73,8 @@ def test_offset_only_is_scalar_shrinkage(part):
             s = pa + q + rho
             a += pa / s * (obs[k] - a)
             pa -= pa * pa / s
-    np.testing.assert_allclose(odkf.offset_only(obs, rev, tau2, q, rho), expected, atol=1e-15)
+    res = odkf.run_filter(obs, rev, odkf.Params(tau2=tau2, phi=0.0, q=q, rho=rho))
+    np.testing.assert_allclose(res.correction, expected, atol=1e-15)
 
 
 def test_correction_uses_only_earlier_reviews(part):
